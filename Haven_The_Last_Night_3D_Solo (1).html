@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HAVEN — THE LAST NIGHT 3D</title>
+<style>
+:root{color-scheme:dark;--purple:#b79aff;--ink:#080a10}
+*{box-sizing:border-box}
+body{margin:0;background:#070910;color:#f5f1ff;font:14px "Segoe UI",Arial,sans-serif;overflow:hidden}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;background:#101521}
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:18px;top:15px;padding:12px 16px;background:#090b13c9;border:1px solid #77649b;border-radius:10px;min-width:240px;box-shadow:0 5px 25px #0008}
+#brand{font-size:11px;letter-spacing:.22em;color:var(--purple);font-weight:900}
+#objective{margin-top:5px;color:#f0eaff;font-size:13px}
+#status{position:absolute;right:18px;top:17px;background:#090b13c9;border:1px solid #514666;border-radius:9px;padding:10px 13px;color:#d9d0ec;font-size:12px;text-align:right}
+#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:9px 14px;background:#090b13bd;border:1px solid #514666;border-radius:8px;color:#eee8ff;text-align:center;white-space:nowrap}
+#crosshair{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #ffffffb0;border-radius:50%;transform:translate(-50%,-50%);opacity:.6}
+#vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 36%,#0005 100%)}
+#scare{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#090006;z-index:5;overflow:hidden}
+#scare.show{display:flex;animation:flash .12s steps(2) infinite}
+#face{width:min(75vw,620px);height:min(80vh,620px);filter:drop-shadow(0 0 45px #f00030);animation:lunge .45s cubic-bezier(.1,.8,.2,1) both}
+#scareText{position:absolute;bottom:8%;font-size:clamp(25px,6vw,64px);font-weight:1000;letter-spacing:.13em;color:#fff;text-shadow:0 0 18px red}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-8px,5px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(6px,4px)}}
+@keyframes flash{0%{background:#17000a}50%{background:#3b0011}100%{background:#090006}}
+@keyframes lunge{0%{transform:scale(.08) rotate(-7deg)}65%{transform:scale(1.25) rotate(3deg)}100%{transform:scale(1)}}
+.overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:18px;background:linear-gradient(#070910d9,#070910f2),radial-gradient(ellipse at 50% 20%,#40305e,#070910 70%)}
+.overlay.hidden{display:none}
+.panel{width:min(500px,100%);padding:30px;background:#121522ed;border:1px solid #8069a9;border-radius:17px;box-shadow:0 20px 90px #000b;text-align:center}
+.panel .logo{color:var(--purple);font-weight:900;letter-spacing:.25em;font-size:12px}
+.panel h1{font-size:clamp(30px,7vw,48px);letter-spacing:.09em;margin:9px 0 5px}
+.panel p{color:#c3bdd2;line-height:1.6}
+button{border:1px solid #9475c5;background:#392957;color:#fff;padding:13px 18px;border-radius:9px;font-weight:800;cursor:pointer;width:100%;margin-top:9px}
+button:hover{background:#553b7c}
+.small{font-size:11px;color:#9992aa}.settings{display:grid;gap:10px;text-align:left;margin:17px 0;padding:13px;background:#090d17;border:1px solid #514666;border-radius:10px}.settings label{display:flex;align-items:center;gap:9px;color:#e6dff2;font-size:12px}.settings select{display:block;width:100%;margin-top:6px;padding:9px;background:#202033;color:white;border:1px solid #77649b;border-radius:7px}.settings input{accent-color:#b79aff}.settings label:first-child{display:block}
+#mobile{position:fixed;bottom:70px;left:16px;display:none;gap:6px;z-index:3}
+#mobile button{width:48px;height:45px;padding:0;margin:0;background:#171727bb;touch-action:none}
+#lookTip{position:fixed;right:18px;bottom:18px;color:#c7bfd6;background:#090b13a8;border-radius:8px;padding:8px 10px;font-size:11px;pointer-events:none}
+@media(max-width:700px){#mobile{display:grid;grid-template-columns:repeat(3,48px)}#lookTip{bottom:18px;right:12px;max-width:130px}#hint{bottom:140px;white-space:normal;width:80%;font-size:12px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="top"><div id="brand">HAVEN ORIGINALS</div><div id="objective">Search the ship for supplies and the generator key.</div></div>
+ <div id="status">MV HAVEN · SOLO<br><span id="health">LIVES: ♥ ♥ ♥</span><br><span id="noiseStatus">THE SHIP IS QUIET</span></div>
+ <div id="crosshair"></div><div id="vignette"></div>
+ <div id="hint">WASD move · Mouse look · SHIFT run · E search / hide / doors · ESC pause</div>
+</div>
+<div id="mobile">
+ <button data-key="w">▲</button><button data-key="shift">RUN</button><button data-key="e">E</button>
+ <button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button>
+</div>
+<div id="lookTip">Click the game to capture mouse · move mouse to look</div>
+<div id="scare"><svg id="face" viewBox="0 0 500 500" role="img" aria-label="Monster face">
+ <defs><radialGradient id="skin"><stop stop-color="#55515b"/><stop offset=".55" stop-color="#20151d"/><stop offset="1" stop-color="#030205"/></radialGradient><filter id="glow"><feGaussianBlur stdDeviation="9"/></filter></defs>
+ <path d="M65 430 Q18 300 80 110 Q130 12 250 25 Q390 5 432 130 Q490 300 432 430 L365 500 L130 500Z" fill="url(#skin)" stroke="#7b3448" stroke-width="8"/>
+ <path d="M100 190 Q160 105 220 185 Q160 225 100 190 M280 185 Q350 100 410 190 Q345 230 280 185" fill="#ff163f" filter="url(#glow)"/>
+ <path d="M112 190 Q160 145 210 190 Q160 215 112 190 M290 190 Q345 145 398 190 Q345 215 290 190" fill="#ff2748"/>
+ <ellipse cx="164" cy="190" rx="13" ry="21" fill="#fff4e9"/><ellipse cx="344" cy="190" rx="13" ry="21" fill="#fff4e9"/>
+ <path d="M135 315 Q250 250 365 315 Q340 440 250 438 Q165 435 135 315Z" fill="#050307" stroke="#9b5363" stroke-width="7"/>
+ <path d="M150 320 L170 375 L190 320 L210 380 L230 320 L250 385 L270 320 L290 380 L315 320 L335 375 L352 320" fill="#f2e6e6" stroke="#bca6ad" stroke-width="4"/>
+ <path d="M95 90 Q150 40 220 105 M280 105 Q355 35 415 95" fill="none" stroke="#0a070b" stroke-width="28"/>
+</svg><div id="scareText">DON'T LOOK AWAY</div></div>
+
+<div class="overlay" id="menu"><div class="panel">
+ <div class="logo">HAVEN ORIGINALS PRESENTS</div><h1>THE LAST NIGHT</h1>
+ <div class="small">FIRST-PERSON SHIPWRECK SURVIVAL HORROR</div>
+ <p>You woke aboard the derelict cargo ship <b>MV HAVEN</b>. Search cabins, cargo holds, lockers and barrels for the key and extra lives. The thing hunting you hears every mistake.</p>
+ <div class="settings"><label>DIFFICULTY <select id="difficulty"><option value="easy">Easy — more supplies, slower hunter</option><option value="medium" selected>Medium — tense and dangerous</option><option value="hardcore">Hardcore — scarce supplies, relentless hunter</option></select></label><label><input type="checkbox" id="jumpscares" checked> Enable jumpscares</label><label><input type="checkbox" id="scaryAudio" checked> Monster sounds & loud scare audio</label><label><input type="checkbox" id="screenShake" checked> Screen shake & visual effects</label></div>
+ <p><b>WASD</b> move · <b>Mouse</b> look · <b>SHIFT</b> sprint · <b>E</b> interact</p>
+ <button id="start">ENTER THE FACILITY</button>
+ <div class="small" style="margin-top:13px">Headphones recommended · Sound starts after you enter</div>
+</div></div>
+<div class="overlay hidden" id="pause"><div class="panel"><div class="logo">HAVEN</div><h1>PAUSED</h1><p>The ship is listening.</p><button id="resume">CONTINUE</button><button id="restart">RESTART NIGHT</button><button id="pauseSettings">SETTINGS</button><button id="menuBtn">MAIN MENU</button></div></div>
+<div class="overlay hidden" id="finish"><div class="panel"><div class="logo">HAVEN ORIGINALS</div><h1 id="finishTitle">YOU ESCAPED</h1><p id="finishText">The door locks behind you.</p><button id="retry">PLAY AGAIN</button><button id="finishMenu">MAIN MENU</button></div></div>
+
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const objective=document.getElementById('objective'),health=document.getElementById('health');
+const menu=document.getElementById('menu'),pauseBox=document.getElementById('pause'),finishBox=document.getElementById('finish'),scare=document.getElementById('scare');
+let W=innerWidth,H=innerHeight,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const map=[
+"1111111111111111",
+"1000000000000001",
+"1011101110111101",
+"1000100010000101",
+"1110101011100101",
+"1000001000000001",
+"1011101110111101",
+"1000100000100001",
+"1010111101101101",
+"1000000000000001",
+"1011101110111101",
+"1000100010000001",
+"1110101011110101",
+"1000000000000001",
+"1011110111101101",
+"1000000000000001",
+"1111111111111111"
+];
+const MW=map[0].length,MH=map.length;
+const solids=(x,y)=>{let mx=Math.floor(x),my=Math.floor(y);return mx<0||my<0||mx>=MW||my>=MH||map[my][mx]==='1'||(doors.some((d,i)=>d.x===mx&&d.y===my&&!brokenDoors.has(i)&&doorTimers[i]!==-1))};
+let p,monster,angle,keys={},running=false,started=false,hasKey=false,power=false,dead=false,escaped=false,last=0,elapsed=0,scareTimer=0,scareUsed=false,nearTimer=0,audio=null,master=null,heartbeatTimer=0,footTimer=0,mouseLocked=false;
+let difficulty='medium',lives=3,hidden=false,hideSpot=null,noiseLevel=0,noiseTimer=0,monsterInvestigate=0,doorTimers={},brokenDoors=new Set(),settings={jumpscares:true,scaryAudio:true,screenShake:true},monsterMoanTimer=0,searchCount=0;
+const keySpot={x:13.35,y:14.35},genSpot={x:2.55,y:13.45},exitSpot={x:14.2,y:1.55};
+const containers=[{x:4.5,y:1.5,type:'locker'},{x:12.5,y:5.5,type:'barrel'},{x:2.5,y:7.5,type:'locker'},{x:7.5,y:9.5,type:'chest'},{x:13.5,y:11.5,type:'barrel'},{x:5.5,y:13.5,type:'crate'},{x:10.5,y:15.5,type:'chest'},{x:1.5,y:11.5,type:'barrel'},{x:14.5,y:7.5,type:'locker'}].map((o,i)=>({...o,opened:false,loot:i===2?'heart':i===6?'key':i===8?'heart':i===9?'heart':'random'}));
+const hidingSpots=[{x:3.5,y:3.5,type:'bunk'},{x:11.5,y:3.5,type:'locker'},{x:5.5,y:5.5,type:'cargo'},{x:14.5,y:9.5,type:'curtain'},{x:3.5,y:15.5,type:'bunk'},{x:8.5,y:13.5,type:'cargo'}];
+const doors=[{x:8,y:5},{x:12,y:7},{x:5,y:9},{x:10,y:11},{x:7,y:13}];
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function reset(){p={x:1.7,y:1.7};monster={x:13.2,y:13.2};angle=.15;hasKey=false;power=false;dead=false;escaped=false;elapsed=0;scareUsed=false;scareTimer=0;nearTimer=0;heartbeatTimer=0;footTimer=0;hidden=false;hideSpot=null;noiseLevel=0;noiseTimer=0;monsterInvestigate=0;monsterMoanTimer=0;searchCount=0;brokenDoors.clear();doorTimers={};containers.forEach(c=>c.opened=false);lives=3;objective.textContent='Search the ship for supplies and the generator key.';health.textContent='LIVES: ♥ ♥ ♥';document.getElementById('noiseStatus').textContent='THE SHIP IS QUIET'}
+function applySettings(){difficulty=document.getElementById('difficulty').value;settings.jumpscares=document.getElementById('jumpscares').checked;settings.scaryAudio=document.getElementById('scaryAudio').checked;settings.screenShake=document.getElementById('screenShake').checked;}
+function startAudio(){
+ if(audio)return;
+ try{audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.gain.value=settings.scaryAudio?.58:.20;master.connect(audio.destination);
+ const drone=audio.createOscillator(),droneGain=audio.createGain();drone.type='sawtooth';drone.frequency.value=42;droneGain.gain.value=.035;drone.connect(droneGain);droneGain.connect(master);drone.start();
+ const hum=audio.createOscillator(),hg=audio.createGain();hum.type='sine';hum.frequency.value=58;hg.gain.value=.018;hum.connect(hg);hg.connect(master);hum.start();
+ }catch(e){}
+}
+function tone(freq,dur,type='sine',vol=.15,slide=0){if(!audio)return;let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(1,freq+slide),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur)}
+function noise(dur=.35,vol=.12){if(!audio)return;let n=Math.floor(audio.sampleRate*dur),buf=audio.createBuffer(1,n,audio.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);let s=audio.createBufferSource(),g=audio.createGain();s.buffer=buf;g.gain.value=vol;s.connect(g);g.connect(master);s.start()}
+function scareSound(){if(!settings.scaryAudio)return;tone(95,.8,'sawtooth',.75,-70);tone(720,.45,'square',.42,-480);noise(.8,.55);setTimeout(()=>tone(48,1.1,'sine',.5,-25),120)}
+function monsterGrowl(){if(!audio||!settings.scaryAudio)return;let f=55+Math.random()*38;tone(f,.65,'sawtooth',.11,-25);tone(f*2.1,.42,'triangle',.055,-55);noise(.24,.07)}
+function makeNoise(amount){noiseLevel=Math.min(1,noiseLevel+amount);noiseTimer=4;}
+function heartbeat(){tone(58,.12,'sine',.18,-12);setTimeout(()=>tone(48,.16,'sine',.14,-8),170)}
+function interactSound(){tone(440,.12,'sine',.12,180);tone(660,.2,'sine',.1,120)}
+function wall(x,y){return solids(x,y)||solids(x+.16,y)||solids(x-.16,y)||solids(x,y+.16)||solids(x,y-.16)}
+function move(ent,dx,dy){if(!wall(ent.x+dx,ent.y))ent.x+=dx;if(!wall(ent.x,ent.y+dy))ent.y+=dy}
+function castRay(a){
+ let rx=Math.cos(a),ry=Math.sin(a),mx=Math.floor(p.x),my=Math.floor(p.y),ddx=Math.abs(1/(rx||.00001)),ddy=Math.abs(1/(ry||.00001)),sx,sy,sdx,sdy,side=0;
+ if(rx<0){sx=-1;sdx=(p.x-mx)*ddx}else{sx=1;sdx=(mx+1-p.x)*ddx}
+ if(ry<0){sy=-1;sdy=(p.y-my)*ddy}else{sy=1;sdy=(my+1-p.y)*ddy}
+ let hit=false,steps=0;
+ while(!hit&&steps++<40){if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}if(mx<0||my<0||mx>=MW||my>=MH||map[my][mx]==='1')hit=true}
+ let d=side===0?(sdx-ddx):(sdy-ddy);return {d:Math.max(.08,d),side,mx,my}
+}
+function drawWorld(){
+ const horizon=H*.49;
+ let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#202c3d');sky.addColorStop(1,'#69717a');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+ let floor=ctx.createLinearGradient(0,horizon,0,H);floor.addColorStop(0,'#373b3e');floor.addColorStop(1,'#101318');ctx.fillStyle=floor;ctx.fillRect(0,horizon,W,H-horizon);
+ // distant ceiling lamps
+ for(let i=0;i<4;i++){let x=(W*(.16+i*.23));ctx.fillStyle='#b6c7d1';ctx.globalAlpha=.16;ctx.fillRect(x-17,horizon*.2,34,5);ctx.globalAlpha=1}
+ const fov=Math.PI/2.85,cols=Math.ceil(W/2),zbuf=new Float32Array(cols);
+ for(let x=0;x<cols;x++){
+  let ray=angle-Math.atan((1-2*x/cols)*Math.tan(fov/2)),hit=castRay(ray),d=hit.d*Math.cos(ray-angle);zbuf[x]=d;
+  let wh=Math.min(H*2,H/(d*.82)),top=horizon-wh/2;
+  let base=hit.side?'#59616a':'#79818a';let shade=Math.max(.22,1-d/9);let rr=parseInt(base.slice(1,3),16)*shade,gg=parseInt(base.slice(3,5),16)*shade,bb=parseInt(base.slice(5,7),16)*shade;
+  let lamp=Math.max(0,1-d/5)*.22;rr+=lamp*110;gg+=lamp*125;bb+=lamp*140;
+  ctx.fillStyle=`rgb(${rr|0},${gg|0},${bb|0})`;ctx.fillRect(x*2,top,2,wh);
+  ctx.fillStyle='rgba(15,18,25,.22)';ctx.fillRect(x*2,top+wh*.7,2,wh*.3);
+ }
+ drawSprite({x:exitSpot.x,y:exitSpot.y},zbuf,cols,'exit');
+ containers.forEach(c=>{if(!c.opened)drawSprite(c,zbuf,cols,'container')});
+ activeHides().forEach(h=>drawSprite(h,zbuf,cols,'hiding'));
+ doors.forEach((door,i)=>{if(!brokenDoors.has(i)&&doorTimers[i]!==-1)drawSprite({x:door.x+.5,y:door.y+.5},zbuf,cols,'door')});
+
+ drawSprite(monster,zbuf,cols,'monster');
+ // light bloom overlay: brighter center and readable periphery
+ let glow=ctx.createRadialGradient(W/2,H*.52,10,W/2,H*.52,Math.max(W,H)*.72);glow.addColorStop(0,'rgba(255,244,211,.07)');glow.addColorStop(.5,'rgba(210,220,255,.025)');glow.addColorStop(1,'rgba(0,0,0,.43)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+}
+function drawSprite(obj,zbuf,cols,type){
+ let dx=obj.x-p.x,dy=obj.y-p.y,d=Math.hypot(dx,dy),rel=Math.atan2(dy,dx)-angle;while(rel>Math.PI)rel-=Math.PI*2;while(rel< -Math.PI)rel+=Math.PI*2;
+ if(Math.abs(rel)>1.1||d<.15)return;
+ let sx=(.5+Math.tan(rel)/(2*Math.tan(Math.PI/5.7)))*W,scale=H/(d*.95),sw=type==='monster'?scale*.62:scale*.24,sh=type==='monster'?scale*.95:scale*.28,idx=Math.max(0,Math.min(cols-1,Math.floor(sx/2)));
+ if(d>zbuf[idx]+.3)return;
+ if(type==='key'){
+  ctx.save();ctx.translate(sx,H*.51+scale*.25);ctx.scale(Math.max(.3,scale/95),Math.max(.3,scale/95));ctx.strokeStyle='#ffe17a';ctx.lineWidth=8;ctx.shadowColor='#ffd65c';ctx.shadowBlur=22;ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.moveTo(12,0);ctx.lineTo(48,0);ctx.lineTo(48,12);ctx.moveTo(34,0);ctx.lineTo(34,9);ctx.stroke();ctx.restore();
+ }else if(type==='container'||type==='hiding'||type==='door'){
+  ctx.save();ctx.translate(sx,H*.52+scale*.15);ctx.scale(Math.max(.35,scale/100),Math.max(.35,scale/100));ctx.shadowBlur=12;ctx.shadowColor=type==='door'?'#a65d39':'#b68a55';ctx.fillStyle=type==='door'?'#57372d':type==='hiding'?'#34454a':'#67452d';ctx.fillRect(-24,-37,48,58);ctx.strokeStyle='#b58b5d';ctx.lineWidth=4;ctx.strokeRect(-24,-37,48,58);ctx.fillStyle='#d4ad69';ctx.fillRect(-4,-9,8,10);ctx.restore();
+ }else if(type==='exit'){
+  ctx.fillStyle='#5ce7a0';ctx.shadowColor='#4bffad';ctx.shadowBlur=25;ctx.fillRect(sx-sw/2,H*.5-sh*.65,sw,sh*1.3);ctx.shadowBlur=0;ctx.fillStyle='#d6ffe9';ctx.fillRect(sx-sw*.35,H*.5-sh*.55,sw*.7,sh*1.1);
+ }else{
+  let top=H*.5-sh*.56;
+  ctx.save();ctx.translate(sx,top);ctx.shadowColor='#d30036';ctx.shadowBlur=32;
+  ctx.fillStyle='#08070b';ctx.beginPath();ctx.ellipse(0,sh*.58,sw*.49,sh*.46,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#29131d';ctx.beginPath();ctx.ellipse(0,sh*.34,sw*.39,sh*.34,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#60303b';ctx.beginPath();ctx.ellipse(-sw*.12,sh*.32,sw*.14,sh*.25,-.2,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#12070d';ctx.lineWidth=Math.max(2,sw*.07);for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(-sw*.35+k*sw*.22,sh*.72);ctx.lineTo(-sw*.48+k*sw*.27,sh*1.03);ctx.stroke()}
+  ctx.fillStyle='#ff102f';ctx.shadowBlur=28;ctx.beginPath();ctx.ellipse(-sw*.17,sh*.32,sw*.09,sh*.055,0,0,Math.PI*2);ctx.ellipse(sw*.17,sh*.32,sw*.09,sh*.055,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='#fff0e9';ctx.fillRect(-sw*.19,sh*.59,sw*.38,Math.max(3,sh*.025));
+  for(let i=0;i<5;i++){ctx.fillStyle='#eee';ctx.beginPath();ctx.moveTo(-sw*.18+i*sw*.07,sh*.59);ctx.lineTo(-sw*.145+i*sw*.07,sh*.72);ctx.lineTo(-sw*.11+i*sw*.07,sh*.59);ctx.fill()}
+  ctx.restore();
+ }
+}
+function draw(){
+ drawWorld();
+ let target=nearestInteractable();
+ let msg=target?(target.kind==='container'?'E · SEARCH '+target.obj.type.toUpperCase():target.kind==='hide'?'E · HIDE':target.kind==='door'?(doorTimers[target.index]===-1?'E · SHUT DOOR':'E · OPEN DOOR'):target.kind==='key'?'E · TAKE KEY':target.kind==='generator'?'E · RESTORE POWER':target.kind==='exit'?'E · ESCAPE':''):(hidden?'HIDDEN — STAY QUIET':'WASD move · Mouse look · SHIFT run · E search / hide / doors · ESC pause');
+ document.getElementById('hint').textContent=msg;
+ if(hidden)objective.textContent='You are hidden. Do not move.';
+ else if(!hasKey)objective.textContent='Search containers around the ship for the generator key.';
+ else if(!power)objective.textContent='Find the generator room and restore power.';else objective.textContent='Reach the bridge exit.';
+}
+function roomName(pos){if(pos.y<4)return 'UPPER DECK · BRIDGE';if(pos.y<8)return 'CREW QUARTERS';if(pos.y<12)return 'CARGO HOLD';return 'ENGINE DECK';}
+function activeHides(){return hidingSpots.slice(0,difficulty==='easy'?6:difficulty==='hardcore'?2:4)}
+function nearestInteractable(){let candidates=[];containers.forEach(o=>{if(!o.opened&&dist(p,o)<1.15)candidates.push({kind:'container',obj:o})});activeHides().forEach(o=>{if(dist(p,o)<.95)candidates.push({kind:'hide',obj:o})});doors.forEach((o,i)=>{if(!brokenDoors.has(i)&&dist(p,{x:o.x+.5,y:o.y+.5})<1.15)candidates.push({kind:'door',obj:o,index:i})});if(hasKey&&!power&&dist(p,genSpot)<1)candidates.push({kind:'generator',obj:genSpot});if(power&&dist(p,exitSpot)<1.1)candidates.push({kind:'exit',obj:exitSpot});return candidates[0]||null}
+function triggerScare(){if(scareUsed||dead||!settings.jumpscares)return;scareUsed=true;scareTimer=1.25;scare.classList.add('show');scareSound();if(settings.screenShake)canvas.style.animation='shake .18s 5';setTimeout(()=>{scare.classList.remove('show');canvas.style.animation=''},1250)}
+function interact(){if(!running)return;let target=nearestInteractable();if(!target)return;
+ if(target.kind==='container'){let c=target.obj;c.opened=true;searchCount++;makeNoise(.65);interactSound();let loot=c.loot;if(loot==='random')loot=(searchCount%4===0?'heart':searchCount%3===0?'key':'empty');if(loot==='key'&&!hasKey){hasKey=true;objective.textContent='You found the generator key!'}else if(loot==='heart'){lives=Math.min(5,lives+1);objective.textContent='A medical kit! Extra life found.'}else objective.textContent='Nothing useful. The crash echoes through the ship...';}
+ else if(target.kind==='hide'){hidden=!hidden;hideSpot=hidden?target.obj:null;makeNoise(hidden?.02:.2);if(hidden)tone(180,.2,'sine',.08,-60);else monsterInvestigate=3;}
+ else if(target.kind==='door'){let i=target.index;doorTimers[i]=doorTimers[i]===-1?0:-1;makeNoise(.25);interactSound();}
+ else if(target.kind==='key'){hasKey=true;makeNoise(.15);interactSound()}
+ else if(target.kind==='generator'){power=true;makeNoise(.8);interactSound();tone(95,.8,'sawtooth',.2,260)}
+ else if(target.kind==='exit'){escaped=true;running=false;document.getElementById('finishTitle').textContent='YOU ESCAPED';document.getElementById('finishText').textContent='The ship disappears into the fog behind you.';finishBox.classList.remove('hidden')}
+}
+let pathClock=0,monsterStep=null;
+function nextMonsterStep(){let sx=Math.floor(monster.x),sy=Math.floor(monster.y),tx=Math.floor(p.x),ty=Math.floor(p.y),q=[[sx,sy]],prev=new Map([[sx+','+sy,null]]);for(let i=0;i<q.length;i++){let [x,y]=q[i];if(x===tx&&y===ty)break;for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let nx=x+dx,ny=y+dy,k=nx+','+ny;if(nx<0||ny<0||nx>=MW||ny>=MH||map[ny][nx]==='1'||prev.has(k))continue;prev.set(k,[x,y]);q.push([nx,ny])}}let k=tx+','+ty;if(!prev.has(k))return null;let cur=[tx,ty];while(prev.get(cur[0]+','+cur[1])&&!(prev.get(cur[0]+','+cur[1])[0]===sx&&prev.get(cur[0]+','+cur[1])[1]===sy))cur=prev.get(cur[0]+','+cur[1]);return {x:cur[0]+.5,y:cur[1]+.5}}
+function update(now){
+ if(!running)return;let dt=Math.min((now-last)/1000,.04);last=now;elapsed+=dt;
+ if(hidden){if(keys.w||keys.a||keys.s||keys.d)hidden=false;}else{
+  let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),strafe=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);let len=Math.hypot(forward,strafe)||1;forward/=len;strafe/=len;
+  let speed=(keys.shift?3.25:2.15)*(difficulty==='easy'?.95:1);let dx=(Math.cos(angle)*forward-Math.sin(angle)*strafe)*speed*dt,dy=(Math.sin(angle)*forward+Math.cos(angle)*strafe)*speed*dt;move(p,dx,dy);
+  if(forward||strafe){makeNoise(keys.shift?.11:.035);if(audio){footTimer+=dt;if(footTimer>(keys.shift?.28:.48)){footTimer=0;noise(.07,keys.shift?.07:.035)}}}
+ }
+ noiseTimer=Math.max(0,noiseTimer-dt);if(noiseTimer===0)noiseLevel=Math.max(0,noiseLevel-dt*.18);
+ let d=dist(p,monster),cfg=difficulty==='easy'?{speed:.48,hear:3.2,see:4.5,scare:10}:difficulty==='hardcore'?{speed:1.28,hear:11,see:9,scare:15}:{speed:.82,hear:7,see:6.5,scare:12};
+ let sees=!hidden&&d<cfg.see&&Math.abs(Math.atan2(p.y-monster.y,p.x-monster.x)-angle)<.9;
+ let heard=!hidden&&(noiseLevel>.08||noiseTimer>0)&&d<cfg.hear;
+ if(sees||heard){monsterInvestigate=4;}
+ if(monsterInvestigate>0){monsterInvestigate-=dt;}
+ let chase=monsterInvestigate>0?cfg.speed:(difficulty==='easy'?.25:.38);if(power)chase*=1.15;
+ if(!hidden&&d>.5){pathClock-=dt;if(pathClock<=0){monsterStep=nextMonsterStep();pathClock=.32}if(monsterStep){let vx=monsterStep.x-monster.x,vy=monsterStep.y-monster.y,vl=Math.hypot(vx,vy)||1,nx=monster.x+vx/vl*chase*dt,ny=monster.y+vy/vl*chase*dt;if(!solids(nx,monster.y))monster.x=nx;else doors.forEach((door,i)=>{if(Math.floor(nx)===door.x&&Math.floor(monster.y)===door.y&&!brokenDoors.has(i)){doorTimers[i]=(doorTimers[i]||0)+dt;if(doorTimers[i]>(difficulty==='hardcore'?1.3:2.5)){brokenDoors.add(i);doorTimers[i]=-1;noiseLevel=.8;}else if(difficulty!=='hardcore'&&doorTimers[i]>.55){doorTimers[i]=-1;noiseLevel=.45;}}});if(!solids(monster.x,ny))monster.y=ny;}}
+
+ if(d<cfg.scare&&!hidden&&!scareUsed){nearTimer+=dt;if(nearTimer> (difficulty==='hardcore'? .45: difficulty==='easy'?3.5:1.5))triggerScare()}else nearTimer=Math.max(0,nearTimer-dt*.8);
+ monsterMoanTimer+=dt;if(d<8&&monsterMoanTimer>(difficulty==='hardcore'?1.8:3.2)){monsterMoanTimer=0;monsterGrowl()}
+ if(d<.58&&!hidden){lives--;health.textContent='LIVES: '+('♥ '.repeat(lives));if(settings.jumpscares)triggerScare();if(lives<=0){running=false;dead=true;setTimeout(()=>{document.getElementById('finishTitle').textContent='LOST AT SEA';document.getElementById('finishText').textContent='The creature dragged you into the dark. Search carefully, hide, and listen.';finishBox.classList.remove('hidden')},900)}else{p={x:1.7,y:1.7};hidden=false;monster.x=13.2;monster.y=13.2;scareUsed=false;nearTimer=0;}}
+ if(d<5){heartbeatTimer+=dt;health.textContent='LIVES: '+('♥ '.repeat(lives))+' · HEARTBEAT: '+(d<2?'PANIC':'RACING');if(heartbeatTimer>(d<2?.42:.72)){heartbeatTimer=0;heartbeat()}}else{if(!hidden)health.textContent='LIVES: '+('♥ '.repeat(lives));heartbeatTimer=0}
+ document.getElementById('noiseStatus').textContent=heard?'IT HEARD YOU':sees?'IT SEES YOU':d<8?'SOMETHING IS NEAR':roomName(p)+' · QUIET';draw();requestAnimationFrame(update)
+}
+function begin(){applySettings();reset();startAudio();if(master)master.gain.value=settings.scaryAudio?.58:.20;if(audio&&audio.state==='suspended')audio.resume();menu.classList.add('hidden');pauseBox.classList.add('hidden');finishBox.classList.add('hidden');running=true;last=performance.now();canvas.requestPointerLock?.();draw();requestAnimationFrame(update)}
+function pause(){if(!running)return;running=false;pauseBox.classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
+document.getElementById('start').onclick=begin;document.getElementById('resume').onclick=()=>{pauseBox.classList.add('hidden');running=true;last=performance.now();canvas.requestPointerLock?.();requestAnimationFrame(update)};
+document.getElementById('restart').onclick=begin;document.getElementById('retry').onclick=begin;document.getElementById('pauseSettings').onclick=()=>{pauseBox.classList.add('hidden');menu.classList.remove('hidden')};
+document.getElementById('menuBtn').onclick=()=>{pauseBox.classList.add('hidden');menu.classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()};
+document.getElementById('finishMenu').onclick=()=>{finishBox.classList.add('hidden');menu.classList.remove('hidden')};
+canvas.addEventListener('click',()=>{if(running)canvas.requestPointerLock?.()});
+document.addEventListener('pointerlockchange',()=>{mouseLocked=document.pointerLockElement===canvas});
+document.addEventListener('mousemove',e=>{if(running&&mouseLocked)angle+=e.movementX*.0025});
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e')interact();if(k==='escape'&&running)pause()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('#mobile button').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='e')interact()});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+reset();draw();
+})();
+</script>
+</body>
+</html>
